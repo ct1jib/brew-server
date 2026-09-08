@@ -273,8 +273,6 @@ async fn handle_sds_header(
 
         drop(inner);
 
-        state.monitor.sds(id, source_issi, destination).await;
-
         info!(
             %source,
             uuid = %id,

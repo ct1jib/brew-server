@@ -1,5 +1,8 @@
 use crate::{aprs::AprsGateway, config::Config, monitor::Monitor};
-use std::{collections::{HashMap, HashSet}, time::{Duration, Instant}};
+use std::{
+    collections::{HashMap, HashSet},
+    time::{Duration, Instant},
+};
 use tokio::sync::{mpsc, RwLock};
 use uuid::Uuid;
 
@@ -62,7 +65,10 @@ pub struct AppState {
 
 impl AppState {
     pub fn new(config: Config) -> Self {
-        let aprs = config.aprs.enabled.then(|| AprsGateway::new(config.aprs.clone()));
+        let aprs = config
+            .aprs
+            .enabled
+            .then(|| AprsGateway::new(config.aprs.clone()));
         Self {
             config,
             inner: RwLock::new(Inner::default()),
@@ -84,29 +90,51 @@ impl AppState {
         let now = Instant::now();
         let session_ttl = Duration::from_secs(self.config.auth.session_ttl_seconds.max(1));
         let mut inner = self.inner.write().await;
-        inner.digest_nonces.retain(|_, at| now.duration_since(*at) < Duration::from_secs(120));
-        inner.auth_sessions.retain(|_, at| now.duration_since(*at) < session_ttl);
-        inner.sds_routes.retain(|_, route| now.duration_since(route.created_at) < Duration::from_secs(60));
+        inner
+            .digest_nonces
+            .retain(|_, at| now.duration_since(*at) < Duration::from_secs(120));
+        inner
+            .auth_sessions
+            .retain(|_, at| now.duration_since(*at) < session_ttl);
+        inner
+            .sds_routes
+            .retain(|_, route| now.duration_since(route.created_at) < Duration::from_secs(60));
     }
 
     pub async fn cleanup_client(&self, id: ClientId) {
         let mut inner = self.inner.write().await;
         inner.clients.remove(&id);
 
-        let removed_issis: Vec<u32> = inner.subscribers.iter()
-            .filter_map(|(issi, sub)| (sub.client_id == id).then_some(*issi)).collect();
-        for issi in removed_issis { inner.subscribers.remove(&issi); }
-        for clients in inner.group_clients.values_mut() { clients.remove(&id); }
+        let removed_issis: Vec<u32> = inner
+            .subscribers
+            .iter()
+            .filter_map(|(issi, sub)| (sub.client_id == id).then_some(*issi))
+            .collect();
+        for issi in removed_issis {
+            inner.subscribers.remove(&issi);
+        }
+        for clients in inner.group_clients.values_mut() {
+            clients.remove(&id);
+        }
         inner.group_clients.retain(|_, clients| !clients.is_empty());
-        let removed_calls: Vec<Uuid> = inner.calls.iter()
-            .filter_map(|(uuid, call)| (call.owner == id || call.peers.contains(&id)).then_some(*uuid)).collect();
+        let removed_calls: Vec<Uuid> = inner
+            .calls
+            .iter()
+            .filter_map(|(uuid, call)| {
+                (call.owner == id || call.peers.contains(&id)).then_some(*uuid)
+            })
+            .collect();
         for uuid in removed_calls {
             if let Some(call) = inner.calls.remove(&uuid) {
-                if call.kind == CallKind::Group && inner.group_floor.get(&call.destination) == Some(&uuid) {
+                if call.kind == CallKind::Group
+                    && inner.group_floor.get(&call.destination) == Some(&uuid)
+                {
                     inner.group_floor.remove(&call.destination);
                 }
             }
         }
-        inner.sds_routes.retain(|_, route| route.source_client != id && !route.targets.contains(&id));
+        inner
+            .sds_routes
+            .retain(|_, route| route.source_client != id && !route.targets.contains(&id));
     }
 }

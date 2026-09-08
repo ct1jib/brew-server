@@ -234,7 +234,6 @@ fn parse_service(data: &[u8]) -> Result<BrewMessage, ParseError> {
     }))
 }
 
-
 pub fn build_call_cause(call_state: u8, id: &Uuid, cause: u8) -> Vec<u8> {
     let mut out = Vec::with_capacity(19);
     out.push(CLASS_CALL_CONTROL);
@@ -245,8 +244,12 @@ pub fn build_call_cause(call_state: u8, id: &Uuid, cause: u8) -> Vec<u8> {
 }
 
 pub fn raw_peer_pair(payload: &CallPayload) -> Option<(u32, u32)> {
-    let CallPayload::Raw(raw) = payload else { return None };
-    if raw.len() < 8 { return None; }
+    let CallPayload::Raw(raw) = payload else {
+        return None;
+    };
+    if raw.len() < 8 {
+        return None;
+    }
     Some((u32le(raw, 0), u32le(raw, 4)))
 }
 
@@ -265,9 +268,13 @@ mod tests {
         p.push(0);
         p.extend_from_slice(&0u16.to_le_bytes());
 
-        let BrewMessage::CallControl(cc) = parse(&p).unwrap() else { panic!() };
+        let BrewMessage::CallControl(cc) = parse(&p).unwrap() else {
+            panic!()
+        };
         assert_eq!(cc.identifier, id);
-        let CallPayload::GroupTransmission(gt) = cc.payload else { panic!() };
+        let CallPayload::GroupTransmission(gt) = cc.payload else {
+            panic!()
+        };
         assert_eq!(gt.source, 1001);
         assert_eq!(gt.destination, 91);
     }
@@ -280,7 +287,9 @@ mod tests {
         p.extend_from_slice(&274u16.to_le_bytes());
         p.extend_from_slice(&[0x80; 36]);
 
-        let BrewMessage::Frame(frame) = parse(&p).unwrap() else { panic!() };
+        let BrewMessage::Frame(frame) = parse(&p).unwrap() else {
+            panic!()
+        };
         assert_eq!(frame.identifier, id);
         assert_eq!(frame.length_bits, 274);
         assert_eq!(frame.data.len(), 36);
